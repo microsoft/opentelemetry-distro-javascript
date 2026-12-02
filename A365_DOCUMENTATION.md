@@ -345,6 +345,19 @@ configureA365Hosting(adapter, {
 
 Set `enableOutputLogging: false` if response content should not be captured.
 
+## Exporter payload sizing
+
+The Agent365 exporter truncates spans above **1.25 MiB (1,310,720 bytes)** and uses a fixed
+internal **2 MiB (2,097,152-byte) estimated batch payload target**. Existing truncation priorities,
+fallbacks, chunk ordering, and single-oversized-span handling are unchanged. The target is an
+estimate, not a strict serialized HTTP-body cap; envelope overhead is not included.
+The `maxExportBatchSize` span-count limit (default: `512`) and `maxQueueSize` (default: `2048`)
+remain configurable and unchanged.
+
+**Breaking configuration change:** `maxPayloadBytes` is no longer supported in `A365Options`,
+`A365Configuration`, `Agent365ExporterOptions`, or `ResolvedExporterOptions`. Remove it from
+existing configurations; payload byte sizing is internal and has no replacement option.
+
 ## Contextual Token Resolver
 
 Use `contextualTokenResolver` instead of `tokenResolver` in agentic user scenarios where token generation depends on the specific user in the current interaction (per turn), not just the agent/app identity. Passing `agenticUserId` ensures the resolver can generate the correct token when user context matters. In S2S scenarios, `agenticUserId` will be `undefined`.

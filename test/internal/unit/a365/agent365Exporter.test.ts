@@ -183,6 +183,30 @@ describe("Agent365Exporter", () => {
   });
 
   describe("export", () => {
+    it.each([0, 1])(
+      "chunks at the fixed 2 MiB estimated target with %i excess bytes",
+      async (excessBytes) => {
+        const exporter = createTestExporter({ tokenResolver: () => "token" });
+        const attributes = { ...makeSpan().attributes, payload: "" };
+        const baseSize = estimateSpanBytes({ name: "test-span", attributes });
+        const contentSize = 2_097_152 / 2 - baseSize;
+        const spans = [0, excessBytes].map((extra) =>
+          makeSpan({ attributes: { ...attributes, payload: "x".repeat(contentSize + extra) } }),
+        );
+
+        assert.strictEqual(await exportResult(exporter, spans), ExportResultCode.SUCCESS);
+        assert.strictEqual(fetchSpy.mock.calls.length, excessBytes === 0 ? 1 : 2);
+        const exportedSpans = fetchSpy.mock.calls.flatMap(
+          ([, request]) => JSON.parse(request.body).resourceSpans[0].scopeSpans[0].spans,
+        );
+        assert.deepStrictEqual(
+          exportedSpans.map((span) => span.attributes.payload),
+          spans.map((span) => span.attributes.payload),
+        );
+        await exporter.shutdown();
+      },
+    );
+
     it("should return success immediately with no spans", async () => {
       const exporter = createTestExporter({
         tokenResolver: () => "test-token",
@@ -1313,11 +1337,16 @@ describe("Agent365Exporter", () => {
       });
       const exporter = new Agent365Exporter({
         tokenResolver: () => "token",
-        maxPayloadBytes: 1,
         durableDelivery: { enabled: true, storageDirectory: directory },
       });
 
-      const result = await exportResult(exporter, [makeSpan(), makeSpan({ name: "second-span" })]);
+      const spans = ["first-span", "second-span"].map((name) =>
+        makeSpan({
+          name,
+          attributes: { ...makeSpan().attributes, payload: "x".repeat(1100 * 1024) },
+        }),
+      );
+      const result = await exportResult(exporter, spans);
       const pending = await durablePendingFiles(directory);
 
       assert.strictEqual(result, ExportResultCode.SUCCESS);
@@ -1637,10 +1666,15 @@ describe("Agent365Exporter", () => {
       });
       const exporter = new Agent365Exporter({
         tokenResolver: () => "token",
-        maxPayloadBytes: 1,
         durableDelivery: { enabled: true, storageDirectory: directory },
       });
-      const result = exportResult(exporter, [makeSpan(), makeSpan({ name: "second-span" })]);
+      const spans = ["first-span", "second-span"].map((name) =>
+        makeSpan({
+          name,
+          attributes: { ...makeSpan().attributes, payload: "x".repeat(1100 * 1024) },
+        }),
+      );
+      const result = exportResult(exporter, spans);
 
       await requestStarted;
       await exporter.shutdown();
@@ -2090,6 +2124,19 @@ describe("Exporter utils", () => {
   });
 
   describe("truncateSpan", () => {
+    it("preserves a span at 1.25 MiB and truncates one byte above it", () => {
+      const attributes = { key: "" };
+      const overhead = Buffer.byteLength(JSON.stringify({ attributes }), "utf8");
+      const span = { attributes: { key: "x".repeat(1_310_720 - overhead) } };
+      assert.strictEqual(truncateSpan(span), span);
+
+      const oversized = { attributes: { key: span.attributes.key + "x" } };
+      const result = truncateSpan(oversized);
+      assert.ok(Buffer.byteLength(JSON.stringify(result), "utf8") <= 1_310_720);
+      assert.ok(result.attributes.key.endsWith("[truncated]"));
+      assert.strictEqual(oversized.attributes.key, span.attributes.key + "x");
+    });
+
     it("should return span unchanged if under size limit", () => {
       const span = { attributes: { key: "small value" } };
       const result = truncateSpan(span);
@@ -2148,7 +2195,7 @@ describe("Exporter utils", () => {
       assert.strictEqual(originalAttrs["key"], largeValue);
     });
 
-    it("should guarantee exported span is within 250KB after truncation", () => {
+    it("should guarantee exported span is within 1.25 MiB after truncation", () => {
       const span = {
         attributes: {
           "gen_ai.input.messages": "x".repeat(MAX_SPAN_SIZE_BYTES),
@@ -2289,7 +2336,7 @@ describe("Exporter utils", () => {
     });
 
     it("should trim utf8 text content without splitting code points", () => {
-      const largeEmojiText = "🙂".repeat(90 * 1024);
+      const largeEmojiText = "🙂".repeat(Math.ceil(MAX_SPAN_SIZE_BYTES / 3));
       const messageWrapper = JSON.stringify([
         { role: "user", parts: [{ type: "text", content: largeEmojiText }] },
       ]);
@@ -2341,7 +2388,7 @@ describe("Exporter utils", () => {
     });
 
     it("should shrink blobs alongside other fields by size priority", () => {
-      const blobSize = 40 * 1024;
+      const blobSize = Math.ceil(MAX_SPAN_SIZE_BYTES / 6);
       const numBlobs = 8;
       const blobParts = Array.from({ length: numBlobs }, () => ({
         type: "blob" as const,
@@ -2374,10 +2421,10 @@ describe("Exporter utils", () => {
 
     it("should repeatedly shrink candidates by size priority until span fits", () => {
       const regularParts = [
-        { type: "text", content: "a".repeat(100 * 1024) },
-        { type: "reasoning", content: "b".repeat(100 * 1024) },
-        { type: "text", content: "c".repeat(100 * 1024) },
-        { type: "reasoning", content: "d".repeat(100 * 1024) },
+        { type: "text", content: "a".repeat(MAX_SPAN_SIZE_BYTES / 2) },
+        { type: "reasoning", content: "b".repeat(MAX_SPAN_SIZE_BYTES / 2) },
+        { type: "text", content: "c".repeat(MAX_SPAN_SIZE_BYTES / 2) },
+        { type: "reasoning", content: "d".repeat(MAX_SPAN_SIZE_BYTES / 2) },
       ];
       const messageWrapper = JSON.stringify([{ role: "user", parts: regularParts }]);
       const span = {
@@ -2402,7 +2449,7 @@ describe("Exporter utils", () => {
     });
 
     it("should not throw when shrink actions are exhausted and span still exceeds limit", () => {
-      const hugeArray = new Array(100000).fill(42);
+      const hugeArray = new Array(MAX_SPAN_SIZE_BYTES).fill(42);
       const span = {
         traceId: "00000000000000000000000000000001",
         spanId: "0000000000000002",
@@ -2450,7 +2497,7 @@ describe("Exporter utils", () => {
     });
 
     it("should leave other fields untouched when trimming the largest is sufficient", () => {
-      const largeContent = "L".repeat(300 * 1024);
+      const largeContent = "L".repeat(MAX_SPAN_SIZE_BYTES);
       const mediumContent = "M".repeat(50 * 1024);
       const messageWrapper = JSON.stringify([
         {
@@ -2501,7 +2548,7 @@ describe("Exporter utils", () => {
     });
 
     it("should only remove enough blobs to fit under the limit", () => {
-      const blobSize = 45 * 1024;
+      const blobSize = Math.ceil(MAX_SPAN_SIZE_BYTES / 5);
       const numBlobs = 6;
       const blobParts = Array.from({ length: numBlobs }, () => ({
         type: "blob" as const,
@@ -2535,7 +2582,7 @@ describe("Exporter utils", () => {
     });
 
     it("should use structured overflow sentinel for message attributes in phase 2 fallback", () => {
-      const hugeArray = new Array(100000).fill(42);
+      const hugeArray = new Array(MAX_SPAN_SIZE_BYTES).fill(42);
       const messageWrapper = JSON.stringify([
         { role: "user", parts: [{ type: "text", content: "hello user" }] },
         { role: "assistant", parts: [{ type: "text", content: "hello back" }] },
@@ -2565,7 +2612,7 @@ describe("Exporter utils", () => {
     });
 
     it("should truncate oversized raw dict in gen_ai.output.messages", () => {
-      const rawDict = JSON.stringify({ result: "x".repeat(200 * 1024) });
+      const rawDict = JSON.stringify({ result: "x".repeat(MAX_SPAN_SIZE_BYTES) });
       const span = {
         attributes: {
           "microsoft.tenant.id": TENANT_ID,
@@ -2597,7 +2644,7 @@ describe("Exporter utils", () => {
       const messageWrapper = JSON.stringify([
         {
           role: "assistant",
-          parts: [{ type: "text", content: "z".repeat(200 * 1024) }],
+          parts: [{ type: "text", content: "z".repeat(MAX_SPAN_SIZE_BYTES) }],
         },
       ]);
       const span = {
@@ -2612,14 +2659,14 @@ describe("Exporter utils", () => {
       const parsed = JSON.parse(output);
       assert.ok(Array.isArray(parsed));
       assert.strictEqual(parsed[0].parts[0].type, "text");
-      assert.ok(parsed[0].parts[0].content.length < 200 * 1024);
+      assert.ok(parsed[0].parts[0].content.length < MAX_SPAN_SIZE_BYTES);
       assert.ok(Buffer.byteLength(JSON.stringify(result), "utf8") <= MAX_SPAN_SIZE_BYTES);
     });
 
     it("should fall back to overlimit sentinel for message attributes", () => {
       const messages = Array.from({ length: 50 }, () => ({
         role: "user",
-        parts: [{ type: "text", content: "y".repeat(10000) }],
+        parts: [{ type: "text", content: "y".repeat(MAX_SPAN_SIZE_BYTES / 25) }],
       }));
       const messageWrapper = JSON.stringify(messages);
       const span = { attributes: { "gen_ai.input.messages": messageWrapper } };

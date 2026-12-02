@@ -83,9 +83,6 @@ export interface Agent365ExporterOptions {
   /** Maximum number of spans per export batch. @default 512 */
   maxExportBatchSize?: number;
 
-  /** Maximum estimated payload size (bytes) per HTTP chunk. @default 900 * 1024 (900KB) */
-  maxPayloadBytes?: number;
-
   /** Local spool/replay options. Unix requires a customer-provisioned existing absolute storageDirectory. */
   durableDelivery?: Agent365DurableDeliveryOptions;
 }
@@ -103,7 +100,6 @@ export class ResolvedExporterOptions {
   public readonly exporterTimeoutMilliseconds: number;
   public readonly httpRequestTimeoutMilliseconds: number;
   public readonly maxExportBatchSize: number;
-  public readonly maxPayloadBytes: number;
   public readonly durableDelivery: ResolvedDurableDeliveryOptions;
 
   constructor(options?: Agent365ExporterOptions) {
@@ -120,7 +116,6 @@ export class ResolvedExporterOptions {
     this.exporterTimeoutMilliseconds = options?.exporterTimeoutMilliseconds ?? 90000;
     this.httpRequestTimeoutMilliseconds = options?.httpRequestTimeoutMilliseconds ?? 30000;
     this.maxExportBatchSize = options?.maxExportBatchSize ?? 512;
-    this.maxPayloadBytes = options?.maxPayloadBytes ?? 900 * 1024;
     this.durableDelivery = new ResolvedDurableDeliveryOptions(options?.durableDelivery);
   }
 }

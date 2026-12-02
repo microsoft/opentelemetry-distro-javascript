@@ -52,6 +52,7 @@ import {
 } from "../../sdkstats/constants.js";
 
 const DEFAULT_MAX_RETRIES = 3;
+const MAX_ESTIMATED_BATCH_PAYLOAD_BYTES = 2_097_152;
 
 // ── OTLP-like payload types ─────────────────────────────────────────────────
 
@@ -133,7 +134,7 @@ export class Agent365Exporter implements SpanExporter {
    * Creates a new Agent365 span exporter.
    *
    * @param options Optional exporter configuration (token resolution, endpoint
-   * overrides, batching, and payload limits). When omitted, defaults are applied.
+   * overrides, and batching). When omitted, defaults are applied.
    */
   constructor(options?: Agent365ExporterOptions) {
     this.options = new ResolvedExporterOptions(options);
@@ -245,7 +246,7 @@ export class Agent365Exporter implements SpanExporter {
     const chunks = chunkBySize(
       mappedSpans,
       (ms) => estimateSpanBytes(ms.span),
-      this.options.maxPayloadBytes,
+      MAX_ESTIMATED_BATCH_PAYLOAD_BYTES,
     );
 
     if (chunks.length > 1) {

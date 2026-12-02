@@ -348,9 +348,6 @@ export function useMicrosoftOpenTelemetry(options?: MicrosoftOpenTelemetryOption
         ...(a365Config.maxExportBatchSize !== undefined && {
           maxExportBatchSize: a365Config.maxExportBatchSize,
         }),
-        ...(a365Config.maxPayloadBytes !== undefined && {
-          maxPayloadBytes: a365Config.maxPayloadBytes,
-        }),
         ...(a365Config.durableDelivery !== undefined && {
           durableDelivery: a365Config.durableDelivery,
         }),
