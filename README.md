@@ -367,7 +367,13 @@ new ObservabilityHostingManager().configure(adapter as unknown as { use(...m: un
 | `exporterTimeoutMilliseconds`    | `number` | `90000`      | Maximum time (ms) for the entire export call                 |
 | `httpRequestTimeoutMilliseconds` | `number` | `30000`      | HTTP request timeout (ms) when sending spans to A365 service |
 | `maxExportBatchSize`             | `number` | `512`        | Maximum number of spans per export batch                     |
-| `maxPayloadBytes`                | `number` | `900 * 1024` | Maximum estimated payload size (bytes) per HTTP chunk        |
+
+Spans are truncated above **1.25 MiB (1,310,720 bytes)** and chunked using a fixed internal
+**2 MiB (2,097,152-byte) estimated batch payload target**. This is not a strict serialized
+HTTP-body limit; envelope overhead and a single span that cannot be shrunk may exceed the target.
+Span-count limits and truncation/chunking behavior are otherwise unchanged.
+**Breaking configuration change:** `maxPayloadBytes` has been removed from `a365` configuration
+and direct `Agent365Exporter` options. Remove it from existing configurations; there is no replacement.
 
 #### A365 durable delivery
 

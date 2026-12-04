@@ -117,9 +117,6 @@ export interface A365Options {
   /** Maximum number of spans per export batch. */
   maxExportBatchSize?: number;
 
-  /** Maximum estimated payload size (bytes) per HTTP chunk. */
-  maxPayloadBytes?: number;
-
   /** Local spool/replay options. Unix requires a customer-provisioned existing absolute storageDirectory. */
   durableDelivery?: Agent365DurableDeliveryOptions;
 }

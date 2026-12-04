@@ -37,7 +37,6 @@ describe("A365Configuration", () => {
       assert.strictEqual(config.exporterTimeoutMilliseconds, undefined);
       assert.strictEqual(config.httpRequestTimeoutMilliseconds, undefined);
       assert.strictEqual(config.maxExportBatchSize, undefined);
-      assert.strictEqual(config.maxPayloadBytes, undefined);
     });
   });
 
@@ -147,11 +146,6 @@ describe("A365Configuration", () => {
       assert.strictEqual(config.maxExportBatchSize, 256);
     });
 
-    it("should apply maxPayloadBytes", () => {
-      const config = new A365Configuration({ maxPayloadBytes: 500 * 1024 });
-      assert.strictEqual(config.maxPayloadBytes, 500 * 1024);
-    });
-
     it("should retain durable delivery options", () => {
       const durableDelivery = {
         enabled: true,
@@ -169,7 +163,6 @@ describe("A365Configuration", () => {
       assert.strictEqual(config.exporterTimeoutMilliseconds, undefined);
       assert.strictEqual(config.httpRequestTimeoutMilliseconds, undefined);
       assert.strictEqual(config.maxExportBatchSize, undefined);
-      assert.strictEqual(config.maxPayloadBytes, undefined);
     });
   });
 

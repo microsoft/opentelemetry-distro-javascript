@@ -5,7 +5,7 @@
 // separate truncation mechanisms vendored from A365:
 //   1. truncateValue() here — 8,192 char limit on individual span attribute values,
 //      used by GenAI instrumentations (LangChain, OpenAI) before setting attributes.
-//   2. truncateSpan() in a365/exporter/utils.ts — 250KB limit on entire serialized
+//   2. truncateSpan() in a365/exporter/utils.ts — 1.25 MiB limit on entire serialized
 //      spans, used by Agent365Exporter before posting to the A365 service.
 // These serve different purposes (attribute-level vs span-level) and target
 // different exporter backends. Need to determine:

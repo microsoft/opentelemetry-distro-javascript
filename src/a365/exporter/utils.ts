@@ -177,8 +177,8 @@ export function resolveAgent365Endpoint(clusterCategory: ClusterCategory): strin
 
 // ── Span truncation ─────────────────────────────────────────────────────────
 
-/** Maximum allowed span size in bytes (250KB). */
-export const MAX_SPAN_SIZE_BYTES = 250 * 1024;
+/** Span truncation threshold in bytes (1.25 MiB). */
+export const MAX_SPAN_SIZE_BYTES = 1_310_720;
 
 const BLOB_SENTINEL = "[blob truncated]";
 const JSON_SENTINEL = "[truncated]";
