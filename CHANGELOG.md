@@ -5,6 +5,7 @@
 ### Bugs Fixed
 - Detect Azure Container Apps resources by default and skip VM metadata detection when an Azure platform is already identified.
 - Keep the Azure Monitor SDK-stats compute-metadata lookup out of dependency and exception telemetry without disabling SDK stats.
+- Agent365 exporter now refuses live exports to non-HTTPS or malformed endpoints before resolving a bearer token, instead of warning and sending the token over plaintext.
 
 ### Other Changes
 - **Breaking configuration change:** remove `maxPayloadBytes` from Agent365 exporter options and A365 configuration, including resolved options and distro forwarding. Remove this setting from existing configurations; there is no replacement. Raise the span truncation threshold to 1.25 MiB (1,310,720 bytes) and use a fixed internal 2 MiB (2,097,152-byte) estimated batch payload target, not a strict serialized HTTP-body cap. Existing span-count limits and truncation/chunking behavior are unchanged.
