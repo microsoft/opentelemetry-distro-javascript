@@ -1409,7 +1409,7 @@ describe("Agent365Exporter", () => {
       await exporter.shutdown();
     });
 
-    it("warns and still sends durable live exports to a non-HTTPS endpoint", async () => {
+    it("fails durable live exports to a non-HTTPS endpoint without resolving a token", async () => {
       const directory = await createStorageDirectory();
       const customLogger = {
         info: vi.fn(),
@@ -1417,24 +1417,23 @@ describe("Agent365Exporter", () => {
         error: vi.fn(),
       };
       configureA365Logger({ logger: customLogger, logLevel: "info|warn|error" });
+      const resolver = vi.fn().mockReturnValue("token");
 
       const exporter = new Agent365Exporter({
-        tokenResolver: () => "token",
+        tokenResolver: resolver,
         domainOverride: "http://plaintext.example.com",
         durableDelivery: { enabled: true, storageDirectory: directory },
       });
 
       const result = await exportResult(exporter, [makeSpan()]);
 
-      assert.strictEqual(result, ExportResultCode.SUCCESS);
-      assert.strictEqual(fetchSpy.mock.calls.length, 1);
-      const [url, options] = fetchSpy.mock.calls[0];
-      assert.ok(url.startsWith("http://plaintext.example.com/observability/tenants/"));
-      assert.strictEqual(options.headers.authorization, "Bearer token");
+      assert.strictEqual(result, ExportResultCode.FAILED);
+      assert.strictEqual(resolver.mock.calls.length, 0);
+      assert.strictEqual(fetchSpy.mock.calls.length, 0);
       assert.strictEqual(await durablePendingCount(directory), 0);
       assert.ok(
-        customLogger.warn.mock.calls.some((call) =>
-          String(call[0]).includes("must use HTTPS before sending a bearer token"),
+        customLogger.error.mock.calls.some((call) =>
+          String(call[0]).includes("Live export endpoint must use HTTPS"),
         ),
       );
       await exporter.shutdown();
@@ -1513,6 +1512,11 @@ describe("Agent365Exporter", () => {
       {
         label: "a malformed current domain override",
         domainOverride: "not a url",
+        expectedWarning: "Replay endpoint is invalid or malformed before resolving a bearer token",
+      },
+      {
+        label: "a hostless current domain override",
+        domainOverride: "https://",
         expectedWarning: "Replay endpoint is invalid or malformed before resolving a bearer token",
       },
     ])(
@@ -1612,31 +1616,38 @@ describe("Agent365Exporter", () => {
       await restartedExporter.shutdown();
     });
 
-    it("warns and still sends network-only live exports to a non-HTTPS endpoint", async () => {
-      const customLogger = {
-        info: vi.fn(),
-        warn: vi.fn(),
-        error: vi.fn(),
-      };
-      configureA365Logger({ logger: customLogger, logLevel: "info|warn|error" });
+    it.each([
+      { label: "a non-HTTPS", domainOverride: "http://plaintext.example.com" },
+      { label: "a malformed", domainOverride: "not a url" },
+      { label: "a hostless", domainOverride: "https://" },
+    ])(
+      "fails network-only live exports to $label endpoint without resolving a token",
+      async ({ domainOverride }) => {
+        const resolver = vi.fn().mockReturnValue("token");
+        const exporter = createTestExporter({ tokenResolver: resolver, domainOverride });
 
-      const exporter = createTestExporter({
-        tokenResolver: () => "token",
-        domainOverride: "http://plaintext.example.com",
+        const result = await exportResult(exporter, [makeSpan()]);
+
+        assert.strictEqual(result, ExportResultCode.FAILED);
+        assert.strictEqual(resolver.mock.calls.length, 0);
+        assert.strictEqual(fetchSpy.mock.calls.length, 0);
+        await exporter.shutdown();
+      },
+    );
+
+    it("rejects a hostless durable live override before resolving a token or persisting spans", async () => {
+      const directory = await createStorageDirectory();
+      const resolver = vi.fn().mockReturnValue("token");
+      const exporter = new Agent365Exporter({
+        tokenResolver: resolver,
+        domainOverride: "https://",
+        durableDelivery: { enabled: true, storageDirectory: directory },
       });
 
-      const result = await exportResult(exporter, [makeSpan()]);
-
-      assert.strictEqual(result, ExportResultCode.SUCCESS);
-      assert.strictEqual(fetchSpy.mock.calls.length, 1);
-      const [url, options] = fetchSpy.mock.calls[0];
-      assert.ok(url.startsWith("http://plaintext.example.com/observability/tenants/"));
-      assert.strictEqual(options.headers.authorization, "Bearer token");
-      assert.ok(
-        customLogger.warn.mock.calls.some((call) =>
-          String(call[0]).includes("must use HTTPS before sending a bearer token"),
-        ),
-      );
+      assert.strictEqual(await exportResult(exporter, [makeSpan()]), ExportResultCode.FAILED);
+      assert.strictEqual(resolver.mock.calls.length, 0);
+      assert.strictEqual(fetchSpy.mock.calls.length, 0);
+      assert.strictEqual(await durablePendingCount(directory), 0);
       await exporter.shutdown();
     });
 
