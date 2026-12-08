@@ -255,6 +255,24 @@ export class Agent365Exporter implements SpanExporter {
       );
     }
 
+    const endpointError = createBearerEndpointError(
+      "LiveEndpointError",
+      "Live export endpoint",
+      this.buildExportUrl({ tenantId, agentId, useS2SEndpoint: this.options.useS2SEndpoint }),
+      this.options.domainOverride,
+    );
+    if (endpointError) {
+      this.logger.error(`[Agent365Exporter] ${endpointError.message}`);
+      this.logExporterEvent(
+        ExporterEventNames.EXPORT_GROUP,
+        false,
+        Date.now() - start,
+        "skip exporting: endpoint must use HTTPS",
+        { tenantId, agentId },
+      );
+      throw endpointError;
+    }
+
     const durableManager = await this.getDurableManager();
     if (durableManager) {
       await this.exportDurableGroup(
@@ -306,7 +324,6 @@ export class Agent365Exporter implements SpanExporter {
       );
       return;
     }
-    this.warnIfSendingBearerTokenToNonHttpsEndpoint(url);
     headers["authorization"] = `Bearer ${token}`;
 
     // Send each chunk (all-or-nothing: fail on first chunk failure)
@@ -437,18 +454,13 @@ export class Agent365Exporter implements SpanExporter {
     });
   }
 
-  private warnIfSendingBearerTokenToNonHttpsEndpoint(url: string): void {
-    if (endpointBearerTokenViolation(url) !== "non-https") {
-      return;
-    }
-
-    this.logger.warn(
-      `[Agent365Exporter] Live export endpoint must use HTTPS before sending a bearer token: ${url}`,
-    );
-  }
-
   private validateReplayRecord(record: DurableRecordV1): void {
-    const error = createReplayEndpointError(this.buildReplayUrl(record));
+    const error = createBearerEndpointError(
+      "ReplayEndpointError",
+      "Replay endpoint",
+      this.buildReplayUrl(record),
+      this.options.domainOverride,
+    );
     if (error) {
       throw error;
     }
@@ -536,8 +548,11 @@ export class Agent365Exporter implements SpanExporter {
       "x-ms-tenant-id": record.tenantId,
     };
 
+    if (endpointBearerTokenViolation(url)) {
+      return { kind: "permanent", correlationId, reason: "endpoint must use HTTPS" };
+    }
+
     try {
-      this.warnIfSendingBearerTokenToNonHttpsEndpoint(url);
       headers["authorization"] = `Bearer ${token}`;
       const response = await fetch(url, {
         method: "POST",
@@ -921,22 +936,29 @@ function buildAgent365Url(endpoint: Agent365Endpoint, routing: Agent365Routing):
   return `${baseUrl}${endpointPath}?api-version=1`;
 }
 
-function createReplayEndpointError(url: string): Error | undefined {
-  const violation = endpointBearerTokenViolation(url);
+function createBearerEndpointError(
+  name: string,
+  label: string,
+  url: string,
+  domainOverride?: string,
+): Error | undefined {
+  const violation =
+    (domainOverride !== undefined ? endpointBearerTokenViolation(domainOverride) : undefined) ??
+    endpointBearerTokenViolation(url);
   if (!violation) {
     return undefined;
   }
 
   if (violation === "malformed") {
     return createEndpointValidationError(
-      "ReplayEndpointError",
-      `Replay endpoint is invalid or malformed before resolving a bearer token: ${url}`,
+      name,
+      `${label} is invalid or malformed before resolving a bearer token: ${url}`,
     );
   }
 
   return createEndpointValidationError(
-    "ReplayEndpointError",
-    `Replay endpoint must use HTTPS before resolving a bearer token: ${url}`,
+    name,
+    `${label} must use HTTPS before resolving a bearer token: ${url}`,
   );
 }
 
