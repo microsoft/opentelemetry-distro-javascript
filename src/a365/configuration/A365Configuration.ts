@@ -124,9 +124,6 @@ export class A365Configuration {
   /** Maximum number of spans per export batch. */
   public readonly maxExportBatchSize?: number;
 
-  /** Maximum estimated payload size (bytes) per HTTP chunk. */
-  public readonly maxPayloadBytes?: number;
-
   /** Durable delivery options for local spool-and-replay behavior. */
   public readonly durableDelivery?: Agent365DurableDeliveryOptions;
 
@@ -214,7 +211,6 @@ export class A365Configuration {
     this.exporterTimeoutMilliseconds = options?.exporterTimeoutMilliseconds;
     this.httpRequestTimeoutMilliseconds = options?.httpRequestTimeoutMilliseconds;
     this.maxExportBatchSize = options?.maxExportBatchSize;
-    this.maxPayloadBytes = options?.maxPayloadBytes;
     this.durableDelivery = options?.durableDelivery;
 
     // Warn when A365-scoped options are set but A365 is not enabled

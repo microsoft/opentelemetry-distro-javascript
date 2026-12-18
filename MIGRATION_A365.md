@@ -259,6 +259,12 @@ The Agent365 Observability SDK's `withExporterOptions()` pattern is replaced by 
 | `maxExportBatchSize` | `a365.maxExportBatchSize` (default: `512`) |
 | `useS2SEndpoint` | `a365.useS2SEndpoint` (default: `false`) |
 
+**Breaking configuration removal:** remove `maxPayloadBytes` from any existing `a365` or direct
+`Agent365Exporter` options. There is no replacement: estimated batch payload sizing now uses a
+fixed internal 2 MiB (2,097,152-byte) target, and span truncation starts above 1.25 MiB
+(1,310,720 bytes). This is not a strict serialized HTTP-body cap. Span-count limits and existing
+truncation/chunking behavior are unchanged.
+
 ```typescript
 // Before (Agent365 Observability SDK)
 const exporterOptions = new Agent365ExporterOptions();
