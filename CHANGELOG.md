@@ -2,7 +2,11 @@
 
 ## [Unreleased]
 
+### Bugs Fixed
+- Update `ws` to `8.23.2` in the root and samples lockfiles to address CVE-2026-140009.
+
 ## [1.5.0] - 2026-10-06
+
 
 ### Bugs Fixed
 - Update `@grpc/grpc-js` from 1.14.4 to 1.14.5 in the root and AKS LangChain sample lockfiles to address [CVE-2026-101915](https://github.com/advisories/GHSA-f596-whhp-79r4) and [CVE-2026-101916](https://github.com/advisories/GHSA-m9gg-hp2v-232j). [#250](https://github.com/microsoft/opentelemetry-distro-javascript/pull/250)
