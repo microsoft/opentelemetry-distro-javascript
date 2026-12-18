@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Bugs Fixed
+- Update `ws` to `8.23.2` in the root and samples lockfiles to address CVE-2026-140009.
 - Detect Azure Container Apps resources by default and skip VM metadata detection when an Azure platform is already identified.
 - Keep the Azure Monitor SDK-stats compute-metadata lookup out of dependency and exception telemetry without disabling SDK stats.
 - Agent365 exporter now refuses live exports to non-HTTPS or malformed endpoints before resolving a bearer token, instead of warning and sending the token over plaintext.
@@ -30,6 +31,7 @@
 - Consolidate Dependabot dependency updates, update `actions/setup-node` to 7.1.0 and `actions/upload-artifact` to 7.0.2, and add a reproducible Fabric sample lockfile. Vite 8.3.5 and the Fabric sample's body-parser security patch remain pending availability through the required Microsoft package proxy; Vite is updated to the available 8.3.4 release.
 
 ## [1.5.0] - 2026-10-06
+
 
 ### Bugs Fixed
 - Update `@grpc/grpc-js` from 1.14.4 to 1.14.5 in the root and AKS LangChain sample lockfiles to address [CVE-2026-101915](https://github.com/advisories/GHSA-f596-whhp-79r4) and [CVE-2026-101916](https://github.com/advisories/GHSA-m9gg-hp2v-232j). [#250](https://github.com/microsoft/opentelemetry-distro-javascript/pull/250)
