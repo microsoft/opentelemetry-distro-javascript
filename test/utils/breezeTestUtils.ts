@@ -2,8 +2,27 @@
 // Licensed under the MIT License.
 
 import { SeverityNumber } from "@opentelemetry/api-logs";
+import type { PipelineRequest } from "@azure/core-rest-pipeline";
 import type { Resource } from "@opentelemetry/resources";
 import type { SdkLogRecord } from "@opentelemetry/sdk-logs";
+import { gunzipSync } from "node:zlib";
+import type { TelemetryItem as Envelope } from "./models/index.js";
+
+/**
+ * Parses the envelopes in a Breeze track request. Newer exporters gzip the
+ * request body, older ones send a JSON string.
+ */
+export function parseBreezeEnvelopes(request: PipelineRequest): Envelope[] {
+  const body = request.body;
+  if (typeof body === "string") {
+    return JSON.parse(body) as Envelope[];
+  }
+  if (body instanceof Uint8Array) {
+    const bytes = request.headers.get("Content-Encoding") === "gzip" ? gunzipSync(body) : body;
+    return JSON.parse(Buffer.from(bytes).toString("utf8")) as Envelope[];
+  }
+  throw new Error(`unexpected Breeze request body type: ${typeof body}`);
+}
 
 export function successfulBreezeResponse(count: number): any {
   return {

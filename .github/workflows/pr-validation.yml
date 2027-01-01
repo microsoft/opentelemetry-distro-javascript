@@ -103,6 +103,9 @@ jobs:
       - name: Run integration tests
         run: npm run test:integration
 
+      - name: Check a fresh lockfile-free install of the packed package
+        run: npm run test:fresh-install
+
   agent365-storage:
     name: Agent365 storage (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
