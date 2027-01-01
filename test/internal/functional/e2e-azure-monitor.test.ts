@@ -15,7 +15,7 @@ import * as opentelemetry from "@opentelemetry/api";
 import { logs, SeverityNumber } from "@opentelemetry/api-logs";
 import type { HttpClient, PipelineRequest } from "@azure/core-rest-pipeline";
 import type { TelemetryItem as Envelope } from "../../utils/models/index.js";
-import { successfulBreezeResponse } from "../../utils/breezeTestUtils.js";
+import { parseBreezeEnvelopes, successfulBreezeResponse } from "../../utils/breezeTestUtils.js";
 
 const TEST_IKEY = "1aa11111-bbbb-1ccc-8ddd-eeeeffff3333";
 const TEST_CONNECTION_STRING = `InstrumentationKey=${TEST_IKEY}`;
@@ -27,9 +27,9 @@ function createCapturingHttpClient(ingest: Envelope[]): HttpClient {
   return {
     sendRequest: vi.fn().mockImplementation((request: PipelineRequest) => {
       // Only capture requests aimed at the Breeze ingestion endpoint
-      if (request.body && typeof request.body === "string") {
+      if (request.body) {
         try {
-          const items = JSON.parse(request.body) as Envelope[];
+          const items = parseBreezeEnvelopes(request);
           ingest.push(...items);
         } catch {
           // ignore non-JSON requests (e.g. QuickPulse pings)
